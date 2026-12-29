@@ -47,7 +47,26 @@ h1 { font-size: 22px; font-weight: 700; margin: 0; }
 #list :focus-visible { outline-offset: -3px; }
 #empty { color: var(--sub); }
 
-.log { margin-top: 40px; color: var(--sub); font-size: 14px; }
+/* ホーム画面への追加 */
+#install {
+  margin-top: 32px; padding: 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+#install h2, #howto h2 { margin: 0; font-size: 16px; font-weight: 700; }
+#install p { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
+#howto {
+  width: min(440px, calc(100% - 32px)); padding: 24px; border: 0; border-radius: 12px;
+  background: var(--panel); color: var(--ink);
+}
+#howto::backdrop { background: rgba(20,22,25,.6); }
+#howto h2 { font-size: 18px; }
+#howto p { margin: 12px 0 0; font-size: 14px; }
+#howto p:empty { display: none; }
+#howto ol { margin: 12px 0 0; padding-left: 1.5em; }
+#howto li { margin-top: 8px; }
+#howto form { margin-top: 20px; display: flex; justify-content: flex-end; }
+
+.log { margin-top: 24px; color: var(--sub); font-size: 14px; }
 .log summary { padding: 10px 0; cursor: pointer; }
 #log {
   margin-top: 8px; height: 220px; overflow: auto; padding: 10px; border-radius: 8px;

@@ -26,6 +26,14 @@
   <ul id="list"></ul>
   <p id="empty" hidden>メッセージがありません。「新規作成」から追加してください。</p>
 
+  <section id="install" hidden>
+    <div>
+      <h2>ホーム画面に追加</h2>
+      <p>アイコンからすぐ開けて、圏外でも使えます。</p>
+    </div>
+    <button id="btn-install" class="btn">追加する</button>
+  </section>
+
   <details class="log">
     <summary>動作ログ</summary>
     <button id="btn-copylog" class="btn">ログをコピー</button>
@@ -84,6 +92,14 @@
 </div>
 
 <div id="toast" role="status" hidden><span></span><button class="btn">元に戻す</button></div>
+
+<dialog id="howto" aria-labelledby="howto-title">
+  <h2 id="howto-title">ホーム画面に追加する手順</h2>
+  <p id="howto-lead"></p>
+  <ol id="howto-steps"></ol>
+  <p id="howto-note"></p>
+  <form method="dialog"><button class="btn primary">閉じる</button></form>
+</dialog>
 
 <script src="app.js"></script>
 </body>

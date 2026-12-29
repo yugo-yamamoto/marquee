@@ -444,6 +444,60 @@ new ResizeObserver(() => {
 }).observe(document.documentElement);
 addEventListener('resize', () => { if (!player.hidden) { fitPlayer(); stage.layout(); log('resize', `${innerWidth}x${innerHeight}`); } });
 
+/* ---------- ホーム画面への追加 ---------- */
+let installEvent = null;
+const isInstalled = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function showInstall(on) { const box = $('#install'); if (box) box.hidden = !on; }
+function installGuide() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const inApp = /\bLine\/|FBAN|FBAV|Instagram|Twitter/i.test(ua);
+  if (ios) return {
+    lead: inApp ? 'いまはアプリ内のブラウザで開いています。先にSafariで開き直してください。' : '',
+    steps: [
+      '共有ボタン（四角から上向きの矢印）をタップ。見当たらないときは「…」メニューの中にあります',
+      '「ホーム画面に追加」を選ぶ。見当たらないときは一覧を下にスクロール',
+      '右上の「追加」をタップ',
+    ],
+    note: 'メッセージはホーム画面のアプリに引き継がれないことがあります。先に追加してから、アプリの中で作るのがおすすめです。',
+  };
+  if (/Android/.test(ua)) return {
+    lead: inApp ? 'いまはアプリ内のブラウザで開いています。先にChromeで開き直してください。' : '',
+    steps: ['ブラウザのメニュー（「⋮」など）を開く', '「ホーム画面に追加」または「アプリをインストール」を選ぶ', '画面の案内に従って追加'],
+    note: '',
+  };
+  return {
+    lead: 'スマホで使う場合は、スマホのブラウザでこのページを開いてください。パソコンに入れる場合は次の手順です。',
+    steps: ['ChromeまたはEdgeで開く', 'アドレスバー右端のインストールのアイコンをクリック', '「インストール」を選ぶ'],
+    note: '',
+  };
+}
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); // ブラウザ任せの表示をやめ、画面内のボタンから出す
+  installEvent = e; showInstall(true); log('install', 'ワンタップ追加に対応');
+});
+addEventListener('appinstalled', () => {
+  installEvent = null; showInstall(false); log('install', '追加完了');
+});
+$('#btn-install')?.addEventListener('click', async () => {
+  if (installEvent) {
+    const ev = installEvent; installEvent = null; // 1回しか使えない
+    ev.prompt();
+    const { outcome } = await ev.userChoice;
+    log('install', outcome);
+    if (outcome === 'accepted') showInstall(false);
+    return;
+  }
+  const g = installGuide();
+  $('#howto-lead').textContent = g.lead;
+  $('#howto-steps').replaceChildren(...g.steps.map(t => {
+    const li = document.createElement('li'); li.textContent = t; return li;
+  }));
+  $('#howto-note').textContent = g.note;
+  $('#howto').showModal(); log('install', '手順を表示');
+});
+showInstall(!isInstalled());
+
 /* ---------- 起動 ---------- */
 messages = messages.filter(m => m.text?.trim());
 history.replaceState({ view: 'list' }, '');
