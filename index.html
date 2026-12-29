@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>マーキー</title>
+<meta name="description" content="スマホを横にして、一行メッセージを画面いっぱいに流す">
+<meta name="theme-color" content="#e8eaed">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="マーキー">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="view-list" class="view">
+  <header class="bar">
+    <h1>メッセージ</h1>
+    <button id="btn-new" class="btn primary">新規作成</button>
+  </header>
+  <ul id="list"></ul>
+  <p id="empty" hidden>メッセージがありません。「新規作成」から追加してください。</p>
+
+  <details class="log">
+    <summary>動作ログ</summary>
+    <button id="btn-copylog" class="btn">ログをコピー</button>
+    <div id="log" tabindex="0" aria-label="動作ログ"></div>
+  </details>
+</main>
+
+<main id="view-edit" class="view" hidden>
+  <div class="sticky">
+    <header class="bar">
+      <button id="btn-back" class="btn">一覧へ</button>
+      <span class="saved">変更は自動で保存</span>
+      <button id="btn-play" class="btn primary">再生</button>
+    </header>
+    <div id="preview" class="sign preview"></div>
+  </div>
+
+  <form id="form" autocomplete="off">
+    <label class="field">
+      <span class="name">メッセージ</span>
+      <input type="text" name="text" maxlength="300" enterkeyhint="done" placeholder="流したい文字を入力">
+    </label>
+
+    <fieldset class="field">
+      <legend class="name">フォント</legend>
+      <div id="fonts" class="fonts"></div>
+    </fieldset>
+
+    <section class="field colors">
+      <div class="color" data-key="fg"><span class="name">文字色</span></div>
+      <div class="color" data-key="bg"><span class="name">背景色</span></div>
+      <div class="color" data-key="stroke"><span class="name">ふちどり色</span></div>
+    </section>
+
+    <section class="field" id="sliders"></section>
+
+    <label class="check">
+      <input type="checkbox" name="palt">
+      <span>文字詰め（かな・記号の余白を自動で詰める）</span>
+    </label>
+
+    <div class="actions">
+      <button type="button" id="btn-reset" class="btn">見た目を初期値に戻す</button>
+      <button type="button" id="btn-dup" class="btn">複製</button>
+      <button type="button" id="btn-del" class="btn danger">削除</button>
+    </div>
+  </form>
+</main>
+
+<div id="player" hidden>
+  <div id="stage" class="sign"></div>
+  <div id="controls" hidden>
+    <button id="btn-pause" class="ctl">一時停止</button>
+    <button id="btn-close" class="ctl">閉じる</button>
+  </div>
+</div>
+
+<div id="toast" role="status" hidden><span></span><button class="btn">元に戻す</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>

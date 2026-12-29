@@ -1,0 +1,122 @@
+:root {
+  --ground: #e8eaed; --panel: #fff; --ink: #15171a; --sub: #555b63;
+  --line: #c3c8ce; --accent: #ffe100; --danger: #b3261e;
+  --ui: "Hiragino Sans", "游ゴシック", "Yu Gothic", "Noto Sans JP", "BIZ UDGothic", Meiryo, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font: 500 16px/1.6 var(--ui); touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+body.playing { overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #1a62d6; outline-offset: 2px; }
+
+.view {
+  max-width: 640px; margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 0 12px;
+}
+h1 { font-size: 22px; font-weight: 700; margin: 0; }
+.btn {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.btn:active { filter: brightness(.92); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--accent); }
+.btn.danger { color: var(--danger); }
+
+/* 看板（一覧・プレビュー・再生で共通） */
+.sign { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.sign canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* 一覧 */
+#list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+#list li { display: flex; border-radius: 8px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); }
+#list .open { flex: 1; min-width: 0; height: 84px; padding: 0; border: 0; cursor: pointer; display: block; }
+#list .open .sign { height: 100%; pointer-events: none; }
+#list .edit { border: 0; border-radius: 0; min-width: 72px; }
+#list :focus-visible { outline-offset: -3px; }
+#empty { color: var(--sub); }
+
+.log { margin-top: 40px; color: var(--sub); font-size: 14px; }
+.log summary { padding: 10px 0; cursor: pointer; }
+#log {
+  margin-top: 8px; height: 220px; overflow: auto; padding: 10px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--line);
+  font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* 編集 */
+.sticky { position: sticky; top: 0; z-index: 2; background: var(--ground); padding-bottom: 12px; }
+.saved { font-size: 13px; color: var(--sub); }
+.preview { width: 100%; aspect-ratio: 19.5 / 9; max-height: 38vh; border-radius: 10px; }
+#form { display: grid; gap: 24px; padding-top: 8px; }
+.field { display: block; border: 0; margin: 0; padding: 0; min-width: 0; }
+.name { display: block; font-weight: 700; font-size: 14px; padding: 0; margin-bottom: 6px; }
+input[type=text] {
+  width: 100%; min-height: 52px; padding: 0 14px; font-size: 18px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+}
+.fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+.fonts label { position: relative; cursor: pointer; }
+.fonts input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.fonts span {
+  display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 4px 8px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  font-size: 19px; line-height: 1.2; white-space: nowrap;
+}
+.fonts input:checked + span { background: var(--ink); color: var(--accent); border-color: var(--ink); }
+.fonts input:focus-visible + span { outline: 3px solid #1a62d6; outline-offset: 2px; }
+
+.colors { display: grid; gap: 16px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches button, .swatches .custom {
+  width: 44px; height: 44px; padding: 0; border-radius: 8px; border: 1px solid #8a9199; cursor: pointer;
+}
+.swatches button[aria-pressed=true], .swatches .custom.on { box-shadow: 0 0 0 2px var(--ground), 0 0 0 5px var(--ink); }
+.swatches .custom {
+  position: relative; width: auto; padding: 0 12px; display: flex; align-items: center; gap: 8px;
+  background: var(--panel); font-size: 14px; font-weight: 700;
+}
+.custom i { width: 20px; height: 20px; border-radius: 4px; border: 1px solid #8a9199; }
+.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.custom:focus-within { outline: 3px solid #1a62d6; outline-offset: 2px; }
+
+#sliders { display: grid; gap: 16px; }
+.slider .top { display: flex; justify-content: space-between; align-items: baseline; }
+.slider output { font-size: 14px; font-variant-numeric: tabular-nums; }
+.slider input { width: 100%; height: 36px; margin: 0; accent-color: var(--ink); }
+.check { display: flex; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; }
+.check input { width: 24px; height: 24px; flex: none; accent-color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+/* 再生 */
+#player { position: fixed; inset: 0; z-index: 10; background: #000; overflow: hidden; touch-action: none; }
+#stage { position: absolute; inset: 0; }
+/* 端末が縦向きロックでも横置きで読めるよう、画面ごと90度回す */
+#player.rotated > #stage, #player.rotated > #controls {
+  inset: auto; left: 100%; top: 0; width: var(--w); height: var(--h);
+  transform-origin: 0 0; transform: rotate(90deg);
+}
+#controls {
+  position: absolute; inset: 0; display: flex; gap: 16px; align-items: flex-end; justify-content: center;
+  padding: 24px; pointer-events: none;
+}
+.ctl {
+  pointer-events: auto; min-width: 132px; min-height: 56px; border-radius: 28px; cursor: pointer;
+  background: rgba(20,22,25,.88); color: #fff; border: 2px solid #fff; font-weight: 700; font-size: 17px;
+}
+
+#toast {
+  position: fixed; z-index: 5; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
+  max-width: 480px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 10px 10px 16px; border-radius: 10px; background: var(--ink); color: #fff;
+}
+#toast .btn { color: var(--ink); }
