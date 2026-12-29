@@ -1,4 +1,4 @@
-const SHELL = 'marquee-shell-v4';
+const SHELL = 'marquee-shell-v5';
 const FONT = 'marquee-fonts';
 const FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -33,6 +33,7 @@ async function cacheFirst(e) {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
+  if (u.href.startsWith(new URL('docs/', self.registration.scope).href)) return; // README用の画像と動画はアプリの対象外
   if (u.host === 'fonts.gstatic.com') e.respondWith(cacheFirst(e));
   else if (u.host === 'fonts.googleapis.com') e.respondWith(swr(e, FONT, e.request.url));
   else if (u.origin === location.origin) e.respondWith(swr(e, SHELL, e.request.mode === 'navigate' ? './' : e.request));

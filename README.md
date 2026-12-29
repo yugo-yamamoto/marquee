@@ -2,7 +2,9 @@
 
 スマホを横にして、一行メッセージを画面いっぱいに流すWebアプリ（PWA）です。応援、お迎え、店頭の案内など、離れた相手に文字を見せたいときに使えます。
 
-![黒い画面いっぱいに黄色い極太文字が流れている再生画面](docs/play.png)
+[![黒い画面いっぱいに黄色い極太文字が流れている再生画面](docs/play.png)](https://github.com/yugo-yamamoto/marquee/blob/main/docs/sample.mp4)
+
+[▶ サンプル動画を見る（32秒・音声なし）](https://github.com/yugo-yamamoto/marquee/blob/main/docs/sample.mp4)
 
 ## 使ってみる
 
