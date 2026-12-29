@@ -102,45 +102,42 @@ function cacheFonts() {
 }
 performance.setResourceTimingBufferSize?.(2000);
 
-/* ---------- 看板の描画 ----------
-   画面と同じ大きさのCanvasに、requestAnimationFrame で毎フレーム描く。
-   文字は幅 TILE の画像に小分けで描いておき、見えている分だけを貼る。
-   長文でも巨大なレイヤーができないので、ちらつきにくくメモリも一定で済む。 */
-const TILE = 512; // 実ピクセル
-const measure = document.createElement('canvas').getContext('2d');
-const segmenter = window.Intl?.Segmenter && new Intl.Segmenter('ja', { granularity: 'grapheme' });
-const split = text => segmenter ? [...segmenter.segment(text)].map(s => s.segment) : [...text];
+/* ---------- 看板の描画 ---------- */
+const SVG = 'http://www.w3.org/2000/svg';
+const ctx = document.createElement('canvas').getContext('2d'); // 文字の寸法測定用
 
-// 1文字ごとの位置(em)を決める。measure.font は 200px で設定済みであること。
 // 詰め情報(palt)を持たないWebフォントが多いので、全角文字の左右の余白を実測して詰める
-function placeGlyphs(text, spacing, tight) {
+// ctx.font は 200px で設定済みであること。戻り値は [文字, x位置(em)] の配列
+const segmenter = window.Intl?.Segmenter && new Intl.Segmenter('ja', { granularity: 'grapheme' });
+function tightPositions(text, spacing) {
   const GAP = 0.03; // 片側に残す余白(em)
-  let x = 0, prev = null;
-  const glyphs = split(text).map(g => {
-    const b = measure.measureText(g);
+  const chars = segmenter ? [...segmenter.segment(text)].map(s => s.segment) : [...text];
+  let x = 0;
+  return chars.map(g => {
+    const b = ctx.measureText(g);
     const adv = b.width / 200, l = -b.actualBoundingBoxLeft / 200, r = b.actualBoundingBoxRight / 200;
-    const wide = tight && adv > 0.85 && r > l && /[^\u0000-\u024f]/.test(g);
+    const wide = adv > 0.85 && r > l && /[^\u0000-\u024f]/.test(g);
     const cutL = wide ? Math.max(l - GAP, 0) : 0;
     const cutR = wide ? Math.max(adv - r - GAP, 0) : 0;
-    // AV などフォント自身が持つ字間調整を反映（実測で詰めた文字は二重に詰めない）
-    if (prev && !wide && !prev.wide) x += (measure.measureText(prev.g + g).width / 200) - prev.adv - adv;
     const at = x - cutL;
     x += adv - cutL - cutR + spacing;
-    prev = { g, adv, wide };
-    return { g, x: at, l: Math.min(l, 0), r: Math.max(r, adv) };
+    return [g, at];
   });
-  return { glyphs, width: Math.max(x - spacing, 0) };
 }
 
 class Sign {
   constructor(el, { still = false } = {}) {
-    this.el = el; this.still = still;
-    this.canvas = document.createElement('canvas');
-    this.canvas.setAttribute('aria-hidden', 'true');
-    this.c = this.canvas.getContext('2d', { alpha: false });
-    this.tiles = new Map(); this.pool = [];
-    this.raf = 0; this.progress = 0; this.paused = false;
-    el.replaceChildren(this.canvas);
+    this.el = el; this.still = still; this.anim = null;
+    this.track = document.createElement('div'); this.track.className = 'track';
+    this.svg = document.createElementNS(SVG, 'svg');
+    this.svg.setAttribute('aria-hidden', 'true');
+    // 縁を全部描いてから文字を重ねる。字間を詰めても隣の縁が文字にかぶらない
+    this.back = document.createElementNS(SVG, 'text');
+    this.front = document.createElementNS(SVG, 'text');
+    this.back.setAttribute('stroke-linejoin', 'round');
+    this.svg.append(this.back, this.front);
+    this.track.append(this.svg);
+    el.replaceChildren(this.track);
   }
   async show(m) {
     this.m = m;
@@ -150,110 +147,60 @@ class Sign {
     cacheFonts();
   }
   layout() {
-    const m = this.m, cw = this.el.clientWidth, ch = this.el.clientHeight;
-    if (!m || !cw || !ch) return;
-    const dpr = Math.min(devicePixelRatio || 1, 3);
-    const W = this.W = Math.round(cw * dpr), H = this.H = Math.round(ch * dpr);
-    if (this.canvas.width !== W || this.canvas.height !== H) {
-      this.canvas.width = W; this.canvas.height = H; this.pool = [];
-    } else this.pool.push(...this.tiles.values());
-    this.tiles.clear();
-    this.el.style.background = m.bg;
-
+    const m = this.m, W = this.el.clientWidth, H = this.el.clientHeight;
+    if (!m || !W || !H) return;
     const f = FONTS[m.font] || FONTS.dela;
     const family = `"${f.family}", "Hiragino Sans", "BIZ UDGothic", Meiryo, sans-serif`;
-    // 実際の字面の高さを測り、画面の高さいっぱいに合わせる
-    measure.font = `${f.weight} 200px ${family}`;
-    const b = measure.measureText(m.text || ' ');
-    const asc = (b.actualBoundingBoxAscent || 0) / 200, desc = (b.actualBoundingBoxDescent || 0) / 200;
-    const sw = this.sw = m.strokeWidth / 100;
-    const ink = Math.max(asc + desc, 0.1) + sw * 2;
-    const fs = this.fs = Math.min(0.94 * H / ink, 1.35 * H) * m.size / 100;
-    this.font = `${f.weight} ${fs}px ${family}`;
-    this.base = H / 2 + (asc - desc) / 2 * fs;
-    this.k = m.stretch / 100;
-    this.pad = this.still ? 0.12 * fs : sw * fs * this.k;
-    const { glyphs, width } = placeGlyphs(m.text || ' ', m.kerning / 100, m.palt);
-    this.glyphs = glyphs;
-    this.len = Math.max(width * fs * this.k + this.pad * 2, 1);
+    const text = m.text || ' ';
+    this.el.style.background = m.bg;
 
+    // 実際の字面の高さを測り、画面の高さいっぱいに合わせる
+    ctx.font = `${f.weight} 200px ${family}`;
+    const b = ctx.measureText(text);
+    const asc = (b.actualBoundingBoxAscent || 0) / 200, desc = (b.actualBoundingBoxDescent || 0) / 200;
+    const sw = m.strokeWidth / 100;
+    const ink = Math.max(asc + desc, 0.1) + sw * 2;
+    const fs = Math.min(0.94 * H / ink, 1.35 * H) * m.size / 100;
+    const base = H / 2 + (asc - desc) / 2 * fs;
+    const k = m.stretch / 100, pad = this.still ? 0.12 * fs : sw * fs * k;
+
+    const xs = m.palt ? tightPositions(text, m.kerning / 100) : null;
+    for (const t of [this.back, this.front]) {
+      if (xs) t.replaceChildren(...xs.map(([g, x]) => {
+        const e = document.createElementNS(SVG, 'tspan');
+        e.setAttribute('x', x * fs); e.textContent = g;
+        return e;
+      }));
+      else t.textContent = text;
+      t.style.cssText = `font-family:${family};font-weight:${f.weight};font-size:${fs}px;` +
+        `letter-spacing:${m.kerning / 100 * fs}px;font-kerning:normal`;
+      t.setAttribute('transform', `translate(${pad} ${base}) scale(${k} 1)`);
+    }
+    this.front.setAttribute('fill', m.fg);
+    this.back.setAttribute('fill', m.stroke);
+    this.back.setAttribute('stroke', m.stroke);
+    this.back.setAttribute('stroke-width', sw * 2 * fs);
+    this.back.style.display = sw ? '' : 'none';
+
+    const len = Math.max(this.front.getBBox().width * k + pad * 2, 1);
+    this.svg.setAttribute('width', len);
     if (this.still) {
       // 一覧では長文を縮めて、どのメッセージか見分けられるようにする
-      const z = Math.min(1, Math.max(W / this.len, 0.42));
-      this.c.setTransform(1, 0, 0, 1, 0, 0);
-      this.c.fillStyle = m.bg; this.c.fillRect(0, 0, W, H);
-      this.paint(this.c, 0, W / z, z);
+      this.track.style.transform = `scale(${Math.min(1, Math.max(W / len, 0.42))})`;
       return;
     }
-    this.speed = 0.4 * m.speed * H; // px/秒
-    this.draw();
-    if (!this.paused) this.start();
+
+    const old = this.anim, p = old?.effect.getComputedTiming().progress || 0;
+    const paused = old?.playState === 'paused';
+    old?.cancel();
+    const duration = (W + len) / (0.4 * m.speed * H) * 1000;
+    this.anim = this.track.animate(
+      [{ transform: `translate3d(${W}px,0,0)` }, { transform: `translate3d(${-len}px,0,0)` }],
+      { duration, iterations: Infinity });
+    this.anim.currentTime = p * duration;
+    if (paused) this.anim.pause();
   }
-  // 文字列の from〜from+w の範囲を描く
-  paint(c, from, w, zoom = 1) {
-    const { fs, k, m, sw } = this, edge = sw * fs * k + 2;
-    c.font = this.font; c.lineJoin = 'round'; c.textBaseline = 'alphabetic';
-    c.setTransform(k * zoom, 0, 0, zoom, (this.pad - from) * zoom, this.H / 2 * (1 - zoom) + this.base * zoom);
-    const seen = this.glyphs.filter(g => {
-      const at = this.pad + g.x * fs * k;
-      return at + g.r * fs * k + edge > from && at + g.l * fs * k - edge < from + w;
-    });
-    // 縁を全部描いてから文字を重ねる。字間を詰めても隣の縁が文字にかぶらない
-    if (sw) {
-      c.strokeStyle = c.fillStyle = m.stroke; c.lineWidth = sw * 2 * fs;
-      for (const g of seen) { c.strokeText(g.g, g.x * fs, 0); c.fillText(g.g, g.x * fs, 0); }
-    }
-    c.fillStyle = m.fg;
-    for (const g of seen) c.fillText(g.g, g.x * fs, 0);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-  }
-  tile(i) {
-    let t = this.tiles.get(i);
-    if (t) return t;
-    t = this.pool.pop() || document.createElement('canvas');
-    // 1px重ねて、小数位置で貼っても継ぎ目が出ないようにする
-    if (t.width !== TILE + 1 || t.height !== this.H) { t.width = TILE + 1; t.height = this.H; }
-    const c = t.getContext('2d', { alpha: false });
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = this.m.bg; c.fillRect(0, 0, t.width, t.height);
-    this.paint(c, i * TILE, TILE + 1);
-    this.tiles.set(i, t);
-    return t;
-  }
-  draw() {
-    const { c, W, H, len } = this;
-    let x = W - this.progress * (W + len);
-    if (this.speed / 60 >= 3) x = Math.round(x); // 速いときは整数位置に揃えて輪郭のにじみを防ぐ
-    c.fillStyle = this.m.bg; c.fillRect(0, 0, W, H);
-    const last = Math.ceil(len / TILE) - 1;
-    const a = Math.max(0, Math.floor(-x / TILE)), z = Math.min(last, Math.floor((W - x) / TILE));
-    for (const [i, t] of this.tiles) if (i < a || i > z + 1) { this.tiles.delete(i); this.pool.push(t); }
-    for (let i = a; i <= z; i++) c.drawImage(this.tile(i), x + i * TILE, 0);
-    if (z < last) this.tile(z + 1); // 次に出てくる分を先に用意
-  }
-  start() {
-    cancelAnimationFrame(this.raf);
-    let prev = null;
-    const step = now => {
-      if (prev !== null) {
-        const dt = Math.min(Math.max(now - prev, 0), 100) / 1000; // 裏から戻ったときに飛ばない
-        this.progress = (this.progress + dt * this.speed / (this.W + this.len)) % 1;
-      }
-      prev = now;
-      this.draw();
-      this.raf = requestAnimationFrame(step);
-    };
-    this.raf = requestAnimationFrame(step);
-  }
-  setPaused(p) {
-    this.paused = p;
-    if (p) cancelAnimationFrame(this.raf); else if (this.m) this.start();
-  }
-  stop() {
-    cancelAnimationFrame(this.raf);
-    this.m = null; this.progress = 0; this.paused = false;
-    this.tiles.clear(); this.pool = [];
-  }
+  stop() { this.anim?.cancel(); this.anim = null; this.m = null; }
 }
 
 /* ---------- 一覧 ---------- */
@@ -447,12 +394,13 @@ function setPauseLabel(p) { $('#btn-pause').textContent = p ? '再開' : '一時
 function showControls() {
   controls.hidden = false;
   clearTimeout(ctlTimer);
-  ctlTimer = setTimeout(() => { if (!stage.paused) controls.hidden = true; }, 3500);
+  ctlTimer = setTimeout(() => { if (stage.anim?.playState !== 'paused') controls.hidden = true; }, 3500);
 }
 $('#stage').onclick = () => { if (controls.hidden) showControls(); else controls.hidden = true; };
 $('#btn-pause').onclick = () => {
-  const p = !stage.paused;
-  stage.setPaused(p);
+  const a = stage.anim; if (!a) return;
+  const p = a.playState !== 'paused';
+  p ? a.pause() : a.play();
   setPauseLabel(p); showControls(); log(p ? 'pause' : 'resume');
 };
 $('#btn-close').onclick = () => history.back();

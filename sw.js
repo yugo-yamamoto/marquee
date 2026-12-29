@@ -1,4 +1,4 @@
-const SHELL = 'marquee-shell-v2';
+const SHELL = 'marquee-shell-v3';
 const FONT = 'marquee-fonts';
 const FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
